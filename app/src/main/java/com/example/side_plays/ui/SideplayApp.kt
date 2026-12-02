@@ -3,9 +3,6 @@ package com.example.side_plays.ui
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -28,11 +25,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.side_plays.data.Playlist
 import com.example.side_plays.data.VideoTrack
 import com.example.side_plays.service.MusicPlayerService
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,6 +46,7 @@ import java.util.UUID
 @Composable
 fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val user = FirebaseAuth.getInstance().currentUser
     val db = FirebaseFirestore.getInstance()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -59,6 +61,7 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
     var newPlaylistName by remember { mutableStateOf("") }
     var showNewPlaylistDialog by remember { mutableStateOf(false) }
     var isAddingVideo by remember { mutableStateOf(false) }
+    var youtubePlayerRef by remember { mutableStateOf<YouTubePlayer?>(null) }
 
     val bgColor = if (isDarkMode) Color(0xFF0F1714) else Color(0xFFF4F7F5)
     val cardColor = if (isDarkMode) Color(0xFF16221D) else Color(0xFFFFFFFF)
@@ -113,6 +116,12 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
     val allVideos = playlists.flatMap { it.videos }
     val displayedVideos = (activePlaylist?.videos ?: allVideos).filter {
         it.title.contains(searchQuery, ignoreCase = true) || it.channel.contains(searchQuery, ignoreCase = true)
+    }
+
+    LaunchedEffect(currentVideo) {
+        currentVideo?.videoId?.let { videoId ->
+            youtubePlayerRef?.loadVideo(videoId, 0f)
+        }
     }
 
     suspend fun fetchYouTubeDetails(videoId: String): Pair<String, String> {
@@ -299,6 +308,9 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                                     IconButton(
                                         onClick = {
                                             isPlaying = !isPlaying
+                                            youtubePlayerRef?.let { player ->
+                                                if (isPlaying) player.play() else player.pause()
+                                            }
                                             val intent = Intent(context, MusicPlayerService::class.java).apply {
                                                 action = MusicPlayerService.ACTION_PLAY_PAUSE
                                             }
@@ -324,6 +336,7 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                                     IconButton(
                                         onClick = {
                                             isPlaying = false
+                                            youtubePlayerRef?.pause()
                                             val intent = Intent(context, MusicPlayerService::class.java).apply {
                                                 action = MusicPlayerService.ACTION_STOP
                                             }
@@ -357,18 +370,17 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                     AndroidView(
                                         factory = { ctx ->
-                                            WebView(ctx).apply {
-                                                settings.javaScriptEnabled = true
-                                                settings.domStorageEnabled = true
-                                                settings.loadsImagesAutomatically = true
-                                                settings.mediaPlaybackRequiresUserGesture = false
-                                                settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                                                webViewClient = WebViewClient()
-                                                loadUrl("https://www.youtube.com/embed/${currentVideo!!.videoId}?autoplay=1&playsinline=1")
+                                            YouTubePlayerView(ctx).apply {
+                                                lifecycleOwner.lifecycle.addObserver(this)
+                                                addYouTubePlayerListener(object : AbstractYouTubePlayerListener() {
+                                                    override fun onReady(youTubePlayer: YouTubePlayer) {
+                                                        youtubePlayerRef = youTubePlayer
+                                                        currentVideo?.videoId?.let { videoId ->
+                                                            youTubePlayer.loadVideo(videoId, 0f)
+                                                        }
+                                                    }
+                                                })
                                             }
-                                        },
-                                        update = { view ->
-                                            view.loadUrl("https://www.youtube.com/embed/${currentVideo!!.videoId}?autoplay=1&playsinline=1")
                                         },
                                         modifier = Modifier.fillMaxSize()
                                     )
