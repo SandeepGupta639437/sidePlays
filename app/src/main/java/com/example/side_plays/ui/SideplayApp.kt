@@ -1,6 +1,7 @@
 package com.example.side_plays.ui
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -13,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -351,32 +353,42 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                             border = BorderStroke(1.dp, borderColor),
                             modifier = Modifier.fillMaxWidth().height(210.dp)
                         ) {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                AndroidView(
-                                    factory = { ctx ->
-                                        WebView(ctx).apply {
-                                            settings.javaScriptEnabled = true
-                                            settings.domStorageEnabled = true
-                                            settings.loadsImagesAutomatically = true
-                                            settings.mediaPlaybackRequiresUserGesture = false
-                                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                                            webViewClient = WebViewClient()
-                                            loadData(
-                                                "<html><body style='margin:0;background:black;'><iframe width='100%' height='100%' src='https://www.youtube.com/embed/${currentVideo!!.videoId}?autoplay=1&playsinline=1' frameborder='0' allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture' allowfullscreen></iframe></body></html>",
-                                                "text/html",
-                                                "utf-8"
-                                            )
-                                        }
-                                    },
-                                    update = { view ->
-                                        view.loadData(
-                                            "<html><body style='margin:0;background:black;'><iframe width='100%' height='100%' src='https://www.youtube.com/embed/${currentVideo!!.videoId}?autoplay=1&playsinline=1' frameborder='0' allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture' allowfullscreen></iframe></body></html>",
-                                            "text/html",
-                                            "utf-8"
-                                        )
-                                    },
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                    AndroidView(
+                                        factory = { ctx ->
+                                            WebView(ctx).apply {
+                                                settings.javaScriptEnabled = true
+                                                settings.domStorageEnabled = true
+                                                settings.loadsImagesAutomatically = true
+                                                settings.mediaPlaybackRequiresUserGesture = false
+                                                settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                                                webViewClient = WebViewClient()
+                                                loadUrl("https://www.youtube.com/embed/${currentVideo!!.videoId}?autoplay=1&playsinline=1")
+                                            }
+                                        },
+                                        update = { view ->
+                                            view.loadUrl("https://www.youtube.com/embed/${currentVideo!!.videoId}?autoplay=1&playsinline=1")
+                                        },
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                Surface(
+                                    color = inputBgColor,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    TextButton(
+                                        onClick = {
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=${currentVideo!!.videoId}"))
+                                            context.startActivity(intent)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp), tint = accentColor)
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Open video in YouTube app", color = textColor, fontSize = 12.sp)
+                                    }
+                                }
                             }
                         }
                     }
