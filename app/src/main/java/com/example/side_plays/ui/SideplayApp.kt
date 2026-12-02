@@ -2,6 +2,7 @@ package com.example.side_plays.ui
 
 import android.content.Intent
 import android.os.Build
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.BorderStroke
@@ -357,6 +358,8 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                                             settings.javaScriptEnabled = true
                                             settings.domStorageEnabled = true
                                             settings.loadsImagesAutomatically = true
+                                            settings.mediaPlaybackRequiresUserGesture = false
+                                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                                             webViewClient = WebViewClient()
                                             loadData(
                                                 "<html><body style='margin:0;background:black;'><iframe width='100%' height='100%' src='https://www.youtube.com/embed/${currentVideo!!.videoId}?autoplay=1&playsinline=1' frameborder='0' allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture' allowfullscreen></iframe></body></html>",
