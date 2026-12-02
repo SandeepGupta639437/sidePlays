@@ -24,9 +24,11 @@ class MusicPlayerService : Service() {
         const val NOTIFICATION_ID = 202
         const val ACTION_PLAY_PAUSE = "action_play_pause"
         const val ACTION_STOP = "action_stop"
+        const val EXTRA_TRACK_TITLE = "extra_track_title"
+        const val EXTRA_CHANNEL = "extra_channel"
         
-        var currentTrackTitle = "Sideplay Custom YouTube Player"
-        var currentChannel = "YouTube"
+        var currentTrackTitle = "Sideplay Background Player"
+        var currentChannel = "YouTube Audio"
     }
 
     override fun onCreate() {
@@ -46,6 +48,13 @@ class MusicPlayerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        intent?.getStringExtra(EXTRA_TRACK_TITLE)?.let {
+            currentTrackTitle = it
+        }
+        intent?.getStringExtra(EXTRA_CHANNEL)?.let {
+            currentChannel = it
+        }
+
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> togglePlayPause()
             ACTION_STOP -> {
@@ -77,7 +86,7 @@ class MusicPlayerService : Service() {
                 "Sideplay Background Music",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Keeps YouTube audio playing after screen lock"
+                description = "Keeps audio playing after screen lock"
             }
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }

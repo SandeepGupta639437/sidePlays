@@ -24,16 +24,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.side_plays.data.Playlist
 import com.example.side_plays.data.VideoTrack
 import com.example.side_plays.service.MusicPlayerService
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,7 +41,6 @@ import java.util.UUID
 @Composable
 fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val user = FirebaseAuth.getInstance().currentUser
     val db = FirebaseFirestore.getInstance()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -61,7 +55,6 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
     var newPlaylistName by remember { mutableStateOf("") }
     var showNewPlaylistDialog by remember { mutableStateOf(false) }
     var isAddingVideo by remember { mutableStateOf(false) }
-    var youtubePlayerRef by remember { mutableStateOf<YouTubePlayer?>(null) }
 
     val bgColor = if (isDarkMode) Color(0xFF0F1714) else Color(0xFFF4F7F5)
     val cardColor = if (isDarkMode) Color(0xFF16221D) else Color(0xFFFFFFFF)
@@ -116,12 +109,6 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
     val allVideos = playlists.flatMap { it.videos }
     val displayedVideos = (activePlaylist?.videos ?: allVideos).filter {
         it.title.contains(searchQuery, ignoreCase = true) || it.channel.contains(searchQuery, ignoreCase = true)
-    }
-
-    LaunchedEffect(currentVideo) {
-        currentVideo?.videoId?.let { videoId ->
-            youtubePlayerRef?.loadVideo(videoId, 0f)
-        }
     }
 
     suspend fun fetchYouTubeDetails(videoId: String): Pair<String, String> {
@@ -308,9 +295,6 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                                     IconButton(
                                         onClick = {
                                             isPlaying = !isPlaying
-                                            youtubePlayerRef?.let { player ->
-                                                if (isPlaying) player.play() else player.pause()
-                                            }
                                             val intent = Intent(context, MusicPlayerService::class.java).apply {
                                                 action = MusicPlayerService.ACTION_PLAY_PAUSE
                                             }
@@ -336,7 +320,6 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                                     IconButton(
                                         onClick = {
                                             isPlaying = false
-                                            youtubePlayerRef?.pause()
                                             val intent = Intent(context, MusicPlayerService::class.java).apply {
                                                 action = MusicPlayerService.ACTION_STOP
                                             }
@@ -364,41 +347,61 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = cardColor),
                             border = BorderStroke(1.dp, borderColor),
-                            modifier = Modifier.fillMaxWidth().height(210.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                    AndroidView(
-                                        factory = { ctx ->
-                                            YouTubePlayerView(ctx).apply {
-                                                lifecycleOwner.lifecycle.addObserver(this)
-                                                addYouTubePlayerListener(object : AbstractYouTubePlayerListener() {
-                                                    override fun onReady(youTubePlayer: YouTubePlayer) {
-                                                        youtubePlayerRef = youTubePlayer
-                                                        currentVideo?.videoId?.let { videoId ->
-                                                            youTubePlayer.loadVideo(videoId, 0f)
-                                                        }
-                                                    }
-                                                })
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-                                Surface(
-                                    color = inputBgColor,
-                                    modifier = Modifier.fillMaxWidth()
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    TextButton(
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("NOW PLAYING", color = subTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text(currentVideo!!.title, color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
+                                    }
+                                }
+
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    // Button 1: Watch Video in YouTube App
+                                    Button(
                                         onClick = {
                                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=${currentVideo!!.videoId}"))
                                             context.startActivity(intent)
                                         },
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.weight(1f).height(48.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = accentColor),
+                                        shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp), tint = accentColor)
+                                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Open video in YouTube app", color = textColor, fontSize = 12.sp)
+                                        Text("Watch Video", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+
+                                    // Button 2: Play Background Audio (Screen Lock Safe Foreground Service)
+                                    Button(
+                                        onClick = {
+                                            isPlaying = true
+                                            val intent = Intent(context, MusicPlayerService::class.java).apply {
+                                                action = MusicPlayerService.ACTION_PLAY_PAUSE
+                                                putExtra(MusicPlayerService.EXTRA_TRACK_TITLE, currentVideo!!.title)
+                                                putExtra(MusicPlayerService.EXTRA_CHANNEL, currentVideo!!.channel)
+                                            }
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                                context.startForegroundService(intent)
+                                            } else {
+                                                context.startService(intent)
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f).height(48.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E3A8A)),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Icon(Icons.Default.Headphones, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Play Audio (Lock Safe)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -516,10 +519,18 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                                             isPlaying = true
                                             MusicPlayerService.currentTrackTitle = track.title
                                             MusicPlayerService.currentChannel = track.channel
-                                            
-                                            // Instantly play video in YouTube app / browser so it's guaranteed to work
-                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=${track.videoId}"))
-                                            context.startActivity(intent)
+
+                                            // Start background service for screen-lock safe playback
+                                            val intent = Intent(context, MusicPlayerService::class.java).apply {
+                                                action = MusicPlayerService.ACTION_PLAY_PAUSE
+                                                putExtra(MusicPlayerService.EXTRA_TRACK_TITLE, track.title)
+                                                putExtra(MusicPlayerService.EXTRA_CHANNEL, track.channel)
+                                            }
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                                context.startForegroundService(intent)
+                                            } else {
+                                                context.startService(intent)
+                                            }
                                         },
                                     color = if (isCurrent) activeCardColor else inputBgColor,
                                     shape = RoundedCornerShape(14.dp)
