@@ -55,6 +55,7 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
     var newPlaylistName by remember { mutableStateOf("") }
     var showNewPlaylistDialog by remember { mutableStateOf(false) }
     var isAddingVideo by remember { mutableStateOf(false) }
+    var isAudioLoading by remember { mutableStateOf(false) }
 
     val bgColor = if (isDarkMode) Color(0xFF0F1714) else Color(0xFFF4F7F5)
     val cardColor = if (isDarkMode) Color(0xFF16221D) else Color(0xFFFFFFFF)
@@ -130,6 +131,26 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                 }
             } catch (e: Exception) {
                 Pair("YouTube Video ($videoId)", "YouTube")
+            }
+        }
+    }
+
+    suspend fun fetchAudioStreamUrl(videoId: String): String? {
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = URL("https://pipedapi.kavin.rocks/streams/$videoId")
+                val connection = url.openConnection() as HttpURLConnection
+                connection.connectTimeout = 4000
+                connection.readTimeout = 4000
+                if (connection.responseCode == 200) {
+                    val json = connection.inputStream.bufferedReader().use { it.readText() }
+                    val audioUrlMatch = "\"url\":\"([^\"]+)\"".toRegex().findAll(json).map { it.groupValues[1] }.firstOrNull { it.contains("audio") || it.contains("googlevideo.com") }
+                    audioUrlMatch
+                } else {
+                    null
+                }
+            } catch (e: Exception) {
+                null
             }
         }
     }
@@ -353,19 +374,12 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("NOW PLAYING", color = subTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                        Text(currentVideo!!.title, color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
-                                    }
+                                Column {
+                                    Text("NOW PLAYING", color = subTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(currentVideo!!.title, color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
                                 }
 
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    // Button 1: Watch Video in YouTube App
                                     Button(
                                         onClick = {
                                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=${currentVideo!!.videoId}"))
@@ -380,28 +394,42 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                                         Text("Watch Video", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     }
 
-                                    // Button 2: Play Background Audio (Screen Lock Safe Foreground Service)
                                     Button(
                                         onClick = {
-                                            isPlaying = true
-                                            val intent = Intent(context, MusicPlayerService::class.java).apply {
-                                                action = MusicPlayerService.ACTION_PLAY_PAUSE
-                                                putExtra(MusicPlayerService.EXTRA_TRACK_TITLE, currentVideo!!.title)
-                                                putExtra(MusicPlayerService.EXTRA_CHANNEL, currentVideo!!.channel)
-                                            }
-                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                                context.startForegroundService(intent)
-                                            } else {
-                                                context.startService(intent)
+                                            if (!isAudioLoading) {
+                                                isAudioLoading = true
+                                                scope.launch {
+                                                    val audioUrl = fetchAudioStreamUrl(currentVideo!!.videoId)
+                                                    isPlaying = true
+                                                    isAudioLoading = false
+                                                    val intent = Intent(context, MusicPlayerService::class.java).apply {
+                                                        action = MusicPlayerService.ACTION_PLAY_PAUSE
+                                                        putExtra(MusicPlayerService.EXTRA_TRACK_TITLE, currentVideo!!.title)
+                                                        putExtra(MusicPlayerService.EXTRA_CHANNEL, currentVideo!!.channel)
+                                                        if (audioUrl != null) {
+                                                            putExtra(MusicPlayerService.EXTRA_AUDIO_URL, audioUrl)
+                                                        }
+                                                    }
+                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                                        context.startForegroundService(intent)
+                                                    } else {
+                                                        context.startService(intent)
+                                                    }
+                                                }
                                             }
                                         },
+                                        enabled = !isAudioLoading,
                                         modifier = Modifier.weight(1f).height(48.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E3A8A)),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Icon(Icons.Default.Headphones, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Play Audio (Lock Safe)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        if (isAudioLoading) {
+                                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp))
+                                        } else {
+                                            Icon(Icons.Default.Headphones, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Play Audio", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        }
                                     }
                                 }
                             }
@@ -520,16 +548,21 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                                             MusicPlayerService.currentTrackTitle = track.title
                                             MusicPlayerService.currentChannel = track.channel
 
-                                            // Start background service for screen-lock safe playback
-                                            val intent = Intent(context, MusicPlayerService::class.java).apply {
-                                                action = MusicPlayerService.ACTION_PLAY_PAUSE
-                                                putExtra(MusicPlayerService.EXTRA_TRACK_TITLE, track.title)
-                                                putExtra(MusicPlayerService.EXTRA_CHANNEL, track.channel)
-                                            }
-                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                                context.startForegroundService(intent)
-                                            } else {
-                                                context.startService(intent)
+                                            scope.launch {
+                                                val audioUrl = fetchAudioStreamUrl(track.videoId)
+                                                val intent = Intent(context, MusicPlayerService::class.java).apply {
+                                                    action = MusicPlayerService.ACTION_PLAY_PAUSE
+                                                    putExtra(MusicPlayerService.EXTRA_TRACK_TITLE, track.title)
+                                                    putExtra(MusicPlayerService.EXTRA_CHANNEL, track.channel)
+                                                    if (audioUrl != null) {
+                                                        putExtra(MusicPlayerService.EXTRA_AUDIO_URL, audioUrl)
+                                                    }
+                                                }
+                                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                                    context.startForegroundService(intent)
+                                                } else {
+                                                    context.startService(intent)
+                                                }
                                             }
                                         },
                                     color = if (isCurrent) activeCardColor else inputBgColor,

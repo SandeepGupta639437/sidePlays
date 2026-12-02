@@ -26,6 +26,7 @@ class MusicPlayerService : Service() {
         const val ACTION_STOP = "action_stop"
         const val EXTRA_TRACK_TITLE = "extra_track_title"
         const val EXTRA_CHANNEL = "extra_channel"
+        const val EXTRA_AUDIO_URL = "extra_audio_url"
         
         var currentTrackTitle = "Sideplay Background Player"
         var currentChannel = "YouTube Audio"
@@ -34,13 +35,14 @@ class MusicPlayerService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        initializePlayer()
+        initializePlayer(null)
     }
 
-    private fun initializePlayer() {
-        val sampleUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+    private fun initializePlayer(audioUrl: String?) {
+        val streamUrl = audioUrl ?: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+        exoPlayer?.release()
         exoPlayer = ExoPlayer.Builder(this).build().apply {
-            setMediaItem(MediaItem.fromUri(sampleUrl))
+            setMediaItem(MediaItem.fromUri(streamUrl))
             prepare()
             playWhenReady = true
             isPlayingState = true
@@ -53,6 +55,9 @@ class MusicPlayerService : Service() {
         }
         intent?.getStringExtra(EXTRA_CHANNEL)?.let {
             currentChannel = it
+        }
+        intent?.getStringExtra(EXTRA_AUDIO_URL)?.let { audioUrl ->
+            initializePlayer(audioUrl)
         }
 
         when (intent?.action) {
