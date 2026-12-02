@@ -2,6 +2,8 @@ package com.example.side_plays.ui
 
 import android.content.Intent
 import android.os.Build
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,12 +24,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.example.side_plays.data.Playlist
 import com.example.side_plays.data.VideoTrack
 import com.example.side_plays.service.MusicPlayerService
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 import java.util.UUID
 
@@ -48,6 +55,7 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
     var newVideoUrl by remember { mutableStateOf("") }
     var newPlaylistName by remember { mutableStateOf("") }
     var showNewPlaylistDialog by remember { mutableStateOf(false) }
+    var isAddingVideo by remember { mutableStateOf(false) }
 
     val bgColor = if (isDarkMode) Color(0xFF0F1714) else Color(0xFFF4F7F5)
     val cardColor = if (isDarkMode) Color(0xFF16221D) else Color(0xFFFFFFFF)
@@ -102,6 +110,29 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
     val allVideos = playlists.flatMap { it.videos }
     val displayedVideos = (activePlaylist?.videos ?: allVideos).filter {
         it.title.contains(searchQuery, ignoreCase = true) || it.channel.contains(searchQuery, ignoreCase = true)
+    }
+
+    suspend fun fetchYouTubeDetails(videoId: String): Pair<String, String> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val url = URL("https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=$videoId&format=json")
+                val connection = url.openConnection() as HttpURLConnection
+                connection.connectTimeout = 4000
+                connection.readTimeout = 4000
+                if (connection.responseCode == 200) {
+                    val json = connection.inputStream.bufferedReader().use { it.readText() }
+                    val titleMatch = "\"title\":\"([^\"]+)\"".toRegex().find(json)
+                    val authorMatch = "\"author_name\":\"([^\"]+)\"".toRegex().find(json)
+                    val title = titleMatch?.groupValues?.get(1)?.replace("\\\"", "\"") ?: "YouTube Video ($videoId)"
+                    val channel = authorMatch?.groupValues?.get(1)?.replace("\\\"", "\"") ?: "YouTube"
+                    Pair(title, channel)
+                } else {
+                    Pair("YouTube Video ($videoId)", "YouTube")
+                }
+            } catch (e: Exception) {
+                Pair("YouTube Video ($videoId)", "YouTube")
+            }
+        }
     }
 
     ModalNavigationDrawer(
@@ -312,6 +343,41 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    if (currentVideo != null) {
+                        Card(
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = cardColor),
+                            border = BorderStroke(1.dp, borderColor),
+                            modifier = Modifier.fillMaxWidth().height(210.dp)
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                AndroidView(
+                                    factory = { ctx ->
+                                        WebView(ctx).apply {
+                                            settings.javaScriptEnabled = true
+                                            settings.domStorageEnabled = true
+                                            settings.loadsImagesAutomatically = true
+                                            webViewClient = WebViewClient()
+                                            loadData(
+                                                "<html><body style='margin:0;background:black;'><iframe width='100%' height='100%' src='https://www.youtube.com/embed/${currentVideo!!.videoId}?autoplay=1&playsinline=1' frameborder='0' allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture' allowfullscreen></iframe></body></html>",
+                                                "text/html",
+                                                "utf-8"
+                                            )
+                                        }
+                                    },
+                                    update = { view ->
+                                        view.loadData(
+                                            "<html><body style='margin:0;background:black;'><iframe width='100%' height='100%' src='https://www.youtube.com/embed/${currentVideo!!.videoId}?autoplay=1&playsinline=1' frameborder='0' allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture' allowfullscreen></iframe></body></html>",
+                                            "text/html",
+                                            "utf-8"
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+                    }
+
                     if (activePlaylist != null) {
                         Card(
                             shape = RoundedCornerShape(16.dp),
@@ -345,27 +411,37 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                                     Button(
                                         onClick = {
                                             val input = newVideoUrl.trim()
-                                            if (input.isNotEmpty() && activePlaylist != null && user != null) {
-                                                val videoId = if (input.length == 11) input else input.substringAfter("v=").substringBefore("&")
-                                                val newTrack = VideoTrack(
-                                                    id = UUID.randomUUID().toString(),
-                                                    videoId = if (videoId.length == 11) videoId else "Sfc3D_oZSew",
-                                                    title = "YouTube Video ($videoId)",
-                                                    channel = "YouTube"
-                                                )
-                                                val updatedVideos = activePlaylist.videos + newTrack
-                                                val updatedPlaylist = activePlaylist.copy(videos = updatedVideos)
-                                                playlists = playlists.map { if (it.id == updatedPlaylist.id) updatedPlaylist else it }
-                                                db.collection("users").document(user.uid).collection("playlists")
-                                                    .document(updatedPlaylist.id).set(updatedPlaylist)
-                                                newVideoUrl = ""
+                                            if (input.isNotEmpty() && activePlaylist != null && user != null && !isAddingVideo) {
+                                                isAddingVideo = true
+                                                scope.launch {
+                                                    val videoId = if (input.length == 11) input else input.substringAfter("v=").substringBefore("&").substringBefore("?")
+                                                    val (title, channel) = fetchYouTubeDetails(videoId)
+                                                    val newTrack = VideoTrack(
+                                                        id = UUID.randomUUID().toString(),
+                                                        videoId = if (videoId.length == 11) videoId else "Sfc3D_oZSew",
+                                                        title = title,
+                                                        channel = channel
+                                                    )
+                                                    val updatedVideos = activePlaylist.videos + newTrack
+                                                    val updatedPlaylist = activePlaylist.copy(videos = updatedVideos)
+                                                    playlists = playlists.map { if (it.id == updatedPlaylist.id) updatedPlaylist else it }
+                                                    db.collection("users").document(user.uid).collection("playlists")
+                                                        .document(updatedPlaylist.id).set(updatedPlaylist)
+                                                    newVideoUrl = ""
+                                                    isAddingVideo = false
+                                                }
                                             }
                                         },
+                                        enabled = !isAddingVideo,
                                         modifier = Modifier.height(56.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = accentColor),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text("Add", fontWeight = FontWeight.Bold)
+                                        if (isAddingVideo) {
+                                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp))
+                                        } else {
+                                            Text("Add", fontWeight = FontWeight.Bold)
+                                        }
                                     }
                                 }
                             }
