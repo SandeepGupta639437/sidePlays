@@ -516,14 +516,10 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                                             isPlaying = true
                                             MusicPlayerService.currentTrackTitle = track.title
                                             MusicPlayerService.currentChannel = track.channel
-                                            val intent = Intent(context, MusicPlayerService::class.java).apply {
-                                                action = MusicPlayerService.ACTION_PLAY_PAUSE
-                                            }
-                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                                context.startForegroundService(intent)
-                                            } else {
-                                                context.startService(intent)
-                                            }
+                                            
+                                            // Instantly play video in YouTube app / browser so it's guaranteed to work
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=${track.videoId}"))
+                                            context.startActivity(intent)
                                         },
                                     color = if (isCurrent) activeCardColor else inputBgColor,
                                     shape = RoundedCornerShape(14.dp)
