@@ -1,8 +1,9 @@
 package com.example.side_plays.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -12,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -31,31 +33,33 @@ fun AuthScreen(isDarkMode: Boolean, onToggleTheme: () -> Unit, onAuthenticated: 
 
     val auth = FirebaseAuth.getInstance()
 
-    val bgColor = if (isDarkMode) Color(0xFF0E1512) else Color(0xFFF3F6F4)
-    val cardColor = if (isDarkMode) Color(0xFF15201C) else Color(0xFFFFFFFF)
+    val bgColor = if (isDarkMode) Color(0xFF0F1714) else Color(0xFFF4F7F5)
+    val cardColor = if (isDarkMode) Color(0xFF16221D) else Color(0xFFFFFFFF)
     val textColor = if (isDarkMode) Color(0xFFFFFFFF) else Color(0xFF111827)
     val subTextColor = if (isDarkMode) Color(0xFF9CA3AF) else Color(0xFF6B7280)
-    val accentColor = Color(0xFF2E5240)
-    val borderColor = if (isDarkMode) Color(0xFF22332B) else Color(0xFFE2E8F0)
-    val inputBgColor = if (isDarkMode) Color(0xFF1A2A23) else Color(0xFFF9FAFB)
+    val accentColor = Color(0xFF3B6D55)
+    val inputBgColor = if (isDarkMode) Color(0xFF1E2D27) else Color(0xFFF0F4F2)
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = bgColor
     ) {
         Box(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(20.dp),
             contentAlignment = Alignment.Center
         ) {
-            Surface(
-                modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = cardColor,
-                border = BorderStroke(1.dp, borderColor),
-                shadowElevation = 8.dp
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = cardColor),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(32.dp),
+                    modifier = Modifier.padding(28.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     Row(
@@ -63,147 +67,153 @@ fun AuthScreen(isDarkMode: Boolean, onToggleTheme: () -> Unit, onAuthenticated: 
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = CircleShape,
                                 color = accentColor,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.PlaylistPlay,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp)
+                                    )
                                 }
                             }
-                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = "sideplay.",
                                 color = textColor,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
 
                         IconButton(
                             onClick = onToggleTheme,
-                            modifier = Modifier.size(36.dp).background(inputBgColor, RoundedCornerShape(8.dp))
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(inputBgColor)
                         ) {
                             Icon(
                                 imageVector = if (isDarkMode) Icons.Default.WbSunny else Icons.Default.DarkMode,
                                 contentDescription = "Toggle Theme",
                                 tint = subTextColor,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "YOUR LIBRARY, YOURS",
-                            color = subTextColor,
+                            text = if (isSignUp) "CREATE ACCOUNT" else "WELCOME BACK",
+                            color = accentColor,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
+                            letterSpacing = 1.2.sp
                         )
                         Text(
-                            text = "Welcome back",
+                            text = if (isSignUp) "Get started with Sideplay" else "Sign in to your library",
                             color = textColor,
-                            fontSize = 26.sp,
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Sign in to keep your playlists private and available wherever you go.",
+                            text = "Access your private YouTube playlists anywhere, anytime.",
                             color = subTextColor,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp
+                            fontSize = 13.sp
                         )
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(inputBgColor, RoundedCornerShape(10.dp))
-                            .padding(4.dp)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = inputBgColor,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Button(
-                            onClick = { isSignUp = false },
-                            modifier = Modifier.weight(1f).height(40.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (!isSignUp) cardColor else Color.Transparent,
-                                contentColor = textColor
-                            ),
-                            shape = RoundedCornerShape(8.dp),
-                            elevation = if (!isSignUp) ButtonDefaults.buttonElevation(2.dp) else ButtonDefaults.buttonElevation(0.dp)
-                        ) {
-                            Text("Log in", fontWeight = FontWeight.Medium, fontSize = 13.sp)
-                        }
-                        Button(
-                            onClick = { isSignUp = true },
-                            modifier = Modifier.weight(1f).height(40.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isSignUp) cardColor else Color.Transparent,
-                                contentColor = textColor
-                            ),
-                            shape = RoundedCornerShape(8.dp),
-                            elevation = if (isSignUp) ButtonDefaults.buttonElevation(2.dp) else ButtonDefaults.buttonElevation(0.dp)
-                        ) {
-                            Text("Sign up", fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                        Row(modifier = Modifier.padding(4.dp)) {
+                            TabButton(
+                                text = "Log in",
+                                selected = !isSignUp,
+                                cardColor = cardColor,
+                                textColor = textColor,
+                                modifier = Modifier.weight(1f),
+                                onClick = { isSignUp = false }
+                            )
+                            TabButton(
+                                text = "Sign up",
+                                selected = isSignUp,
+                                cardColor = cardColor,
+                                textColor = textColor,
+                                modifier = Modifier.weight(1f),
+                                onClick = { isSignUp = true }
+                            )
                         }
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Email", color = textColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        OutlinedTextField(
-                            value = email,
-                            onValueChange = { email = it },
-                            placeholder = { Text("you@example.com", color = subTextColor) },
-                            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = subTextColor, modifier = Modifier.size(18.dp)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = accentColor,
-                                unfocusedBorderColor = borderColor,
-                                focusedContainerColor = inputBgColor,
-                                unfocusedContainerColor = inputBgColor,
-                                focusedTextColor = textColor,
-                                unfocusedTextColor = textColor
-                            )
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Email address") },
+                        leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = subTextColor) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = accentColor,
+                            unfocusedBorderColor = subTextColor.copy(alpha = 0.3f),
+                            focusedContainerColor = inputBgColor,
+                            unfocusedContainerColor = inputBgColor,
+                            focusedTextColor = textColor,
+                            unfocusedTextColor = textColor
                         )
-                    }
+                    )
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Password", color = textColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        OutlinedTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            placeholder = { Text("At least 6 characters", color = subTextColor) },
-                            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = subTextColor, modifier = Modifier.size(18.dp)) },
-                            trailingIcon = {
-                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                    Icon(
-                                        imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                        contentDescription = "Toggle password visibility",
-                                        tint = subTextColor,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            },
-                            singleLine = true,
-                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = accentColor,
-                                unfocusedBorderColor = borderColor,
-                                focusedContainerColor = inputBgColor,
-                                unfocusedContainerColor = inputBgColor,
-                                focusedTextColor = textColor,
-                                unfocusedTextColor = textColor
-                            )
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text("Password") },
+                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = subTextColor) },
+                        trailingIcon = {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                    contentDescription = "Toggle password visibility",
+                                    tint = subTextColor
+                                )
+                            }
+                        },
+                        singleLine = true,
+                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = accentColor,
+                            unfocusedBorderColor = subTextColor.copy(alpha = 0.3f),
+                            focusedContainerColor = inputBgColor,
+                            unfocusedContainerColor = inputBgColor,
+                            focusedTextColor = textColor,
+                            unfocusedTextColor = textColor
                         )
-                    }
+                    )
 
                     if (errorMessage != null) {
-                        Text(text = errorMessage!!, color = Color.Red, fontSize = 12.sp)
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = errorMessage!!,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
                     }
 
                     Button(
@@ -224,43 +234,74 @@ fun AuthScreen(isDarkMode: Boolean, onToggleTheme: () -> Unit, onAuthenticated: 
                                     .addOnFailureListener { e -> isLoading = false; errorMessage = e.localizedMessage }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(14.dp)
                     ) {
                         if (isLoading) {
-                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp))
+                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp))
                         } else {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(if (isSignUp) "Sign up" else "Log in", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = if (isSignUp) "Create Account" else "Sign In",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
 
-                    TextButton(
-                        onClick = { },
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                    ) {
-                        Text("Forgot password?", color = subTextColor, fontSize = 12.sp)
-                    }
-
-                    HorizontalDivider(color = borderColor, thickness = 1.dp)
-
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.PersonOutline, contentDescription = null, tint = subTextColor, modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Default.LockPerson,
+                            contentDescription = null,
+                            tint = subTextColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Your playlists are only visible to your account unless you share one.",
+                            text = "Playlists are private & secured with Firestore",
                             color = subTextColor,
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp
+                            fontSize = 11.sp
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun TabButton(text: String, selected: Boolean, cardColor: Color, textColor: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val backgroundColor = if (selected) cardColor else Color.Transparent
+    val activeTextColor = if (selected) textColor else textColor.copy(alpha = 0.6f)
+    val fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+
+    Surface(
+        modifier = modifier
+            .height(38.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onClick() },
+        color = backgroundColor,
+        shadowElevation = if (selected) 2.dp else 0.dp,
+        shape = RoundedCornerShape(10.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(text = text, color = activeTextColor, fontWeight = fontWeight, fontSize = 13.sp)
         }
     }
 }

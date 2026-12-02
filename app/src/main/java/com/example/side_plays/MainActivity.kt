@@ -18,9 +18,9 @@ class MainActivity : ComponentActivity() {
 
         if (FirebaseApp.getApps(this).isEmpty()) {
             val options = FirebaseOptions.Builder()
-                .setApiKey("AIzaSyBSZqFNOXESEUEGbeiw7mP-lXG8xcJfumo")
-                .setApplicationId("1:415923891958:web:c36eb590acd3819f5106d7")
-                .setProjectId("custome-fc11f")
+                .setApiKey(BuildConfig.FIREBASE_API_KEY)
+                .setApplicationId(BuildConfig.FIREBASE_APP_ID)
+                .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
                 .build()
             FirebaseApp.initializeApp(this, options)
         }
