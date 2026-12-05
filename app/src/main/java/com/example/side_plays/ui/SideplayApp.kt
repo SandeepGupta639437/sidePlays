@@ -27,7 +27,23 @@ fun SideplayApp(isDarkMode: Boolean, onToggleTheme: () -> Unit) {
                         settings.mediaPlaybackRequiresUserGesture = false
                         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 
-                        webViewClient = WebViewClient()
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                // Inject JavaScript to prevent YouTube / HTML5 from pausing when screen locks or app goes to background
+                                view?.evaluateJavascript(
+                                    """
+                                    (function() {
+                                        Object.defineProperty(document, 'hidden', { value: false, writable: true, configurable: true });
+                                        Object.defineProperty(document, 'visibilityState', { value: 'visible', writable: true, configurable: true });
+                                        window.addEventListener('visibilitychange', function(e) { e.stopImmediatePropagation(); }, true);
+                                        document.addEventListener('visibilitychange', function(e) { e.stopImmediatePropagation(); }, true);
+                                    })();
+                                    """.trimIndent(),
+                                    null
+                                )
+                            }
+                        }
                         webChromeClient = WebChromeClient()
                         loadUrl("https://custome-you-tube.vercel.app/")
                     }
