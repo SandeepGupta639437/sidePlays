@@ -1,14 +1,17 @@
 package com.example.side_plays.service
 
 import android.R
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
@@ -17,6 +20,7 @@ import com.example.side_plays.MainActivity
 class MusicPlayerService : Service() {
 
     private var exoPlayer: ExoPlayer? = null
+    private var wakeLock: PowerManager.WakeLock? = null
     private var isPlayingState = false
 
     companion object {
@@ -24,25 +28,28 @@ class MusicPlayerService : Service() {
         const val NOTIFICATION_ID = 202
         const val ACTION_PLAY_PAUSE = "action_play_pause"
         const val ACTION_STOP = "action_stop"
-        const val EXTRA_TRACK_TITLE = "extra_track_title"
-        const val EXTRA_CHANNEL = "extra_channel"
-        const val EXTRA_AUDIO_URL = "extra_audio_url"
         
         var currentTrackTitle = "Sideplay Background Player"
-        var currentChannel = "YouTube Audio"
+        var currentChannel = "Always Active in Background"
     }
 
+    @SuppressLint("WakelockTimeout")
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        initializePlayer(null)
+
+        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Sideplay::BackgroundWakeLock").apply {
+            acquire()
+        }
+
+        initializePlayer()
     }
 
-    private fun initializePlayer(audioUrl: String?) {
-        val streamUrl = audioUrl ?: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
-        exoPlayer?.release()
+    private fun initializePlayer() {
+        val sampleUrl = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
         exoPlayer = ExoPlayer.Builder(this).build().apply {
-            setMediaItem(MediaItem.fromUri(streamUrl))
+            setMediaItem(MediaItem.fromUri(sampleUrl))
             prepare()
             playWhenReady = true
             isPlayingState = true
@@ -50,19 +57,10 @@ class MusicPlayerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        intent?.getStringExtra(EXTRA_TRACK_TITLE)?.let {
-            currentTrackTitle = it
-        }
-        intent?.getStringExtra(EXTRA_CHANNEL)?.let {
-            currentChannel = it
-        }
-        intent?.getStringExtra(EXTRA_AUDIO_URL)?.let { audioUrl ->
-            initializePlayer(audioUrl)
-        }
-
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> togglePlayPause()
             ACTION_STOP -> {
+                releaseWakeLock()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
@@ -88,10 +86,10 @@ class MusicPlayerService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Sideplay Background Music",
+                "Sideplay Background Service",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Keeps audio playing after screen lock"
+                description = "Keeps Sideplay active in background all the time"
             }
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }
@@ -114,7 +112,7 @@ class MusicPlayerService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(currentTrackTitle)
-            .setContentText(currentChannel)
+            .setContentText("Always active in background")
             .setSmallIcon(R.drawable.ic_media_play)
             .setContentIntent(pendingIntent)
             .addAction(R.drawable.ic_media_play, actionText, playPausePi)
@@ -128,9 +126,19 @@ class MusicPlayerService : Service() {
         getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification)
     }
 
+    private fun releaseWakeLock() {
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+        } catch (_: Exception) {}
+        wakeLock = null
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        releaseWakeLock()
         exoPlayer?.release()
         exoPlayer = null
         super.onDestroy()
